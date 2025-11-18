@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCoinS - Коллекционные монеты</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #1F2937;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .balance {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, #667eea, #5a6fd8);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-weight: bold;
+        }
+
+        .shop {
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+            backdrop-filter: blur(10px);
+        }
+
+        .shop h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #1F2937;
+        }
+
+        .coins-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .coin-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+
+        .coin-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .coin-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .coin-name {
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        .coin-price {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #F59E0B;
+            margin: 15px 0;
+        }
+
+        .buy-btn {
+            background: linear-gradient(45deg, #F59E0B, #E67E22);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .buy-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .collection {
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #10B981;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🪙 SCoinS</h1>
+            <div class="balance">
+                <span>Баланс: </span>
+                <span id="balance">100</span>
+                <span>⭐</span>
+            </div>
+        </header>
+
+        <section class="shop">
+            <h2>🏪 Магазин монет</h2>
+            <div class="coins-grid" id="coinsGrid"></div>
+        </section>
+
+        <section class="collection">
+            <h2>🎒 Ваша коллекция</h2>
+            <div id="collection"></div>
+        </section>
+
+        <div class="notification" id="notification"></div>
+    </div>
+
+    <script>
+        class SCoinsApp {
+            constructor() {
+                this.balance = 100;
+                this.collection = [];
+                this.coins = [
+                    {id: 1, name: "Бронзовый SCoin", icon: "🟫", price: 5, rarity: "common"},
+                    {id: 2, name: "Серебряный SCoin", icon: "⚪", price: 15, rarity: "rare"},
+                    {id: 3, name: "Золотой SCoin", icon: "🟡", price: 50, rarity: "epic"},
+                    {id: 4, name: "Платиновый SCoin", icon: "🔘", price: 100, rarity: "legendary"},
+                    {id: 5, name: "Кристальный SCoin", icon: "💎", price: 200, rarity: "legendary"},
+                    {id: 6, name: "Древний SCoin", icon: "🏺", price: 150, rarity: "epic"}
+                ];
+                this.init();
+            }
+
+            init() {
+                this.loadData();
+                this.renderShop();
+                this.renderCollection();
+            }
+
+            loadData() {
+                const saved = localStorage.getItem('scoins');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    this.balance = data.balance;
+                    this.collection = data.collection;
+                }
+            }
+
+            saveData() {
+                const data = { balance: this.balance, collection: this.collection };
+                localStorage.setItem('scoins', JSON.stringify(data));
+            }
+
+            renderShop() {
+                const grid = document.getElementById('coinsGrid');
+                grid.innerHTML = this.coins.map(coin => {
+                    const owned = this.collection.some(c => c.id === coin.id);
+                    const canBuy = this.balance >= coin.price && !owned;
+                    
+                    return `
+                        <div class="coin-card">
+                            <div class="coin-icon">${coin.icon}</div>
+                            <div class="coin-name">${coin.name}</div>
+                            <div class="coin-price">${coin.price} ⭐</div>
+                            <button class="buy-btn" onclick="app.buyCoin(${coin.id})" 
+                                    ${!canBuy ? 'disabled' : ''}>
+                                ${owned ? '✅ В коллекции' : canBuy ? 'Купить' : 'Недостаточно'}
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+                
+                document.getElementById('balance').textContent = this.balance;
+            }
+
+            renderCollection() {
+                const collection = document.getElementById('collection');
+                
+                if (this.collection.length === 0) {
+                    collection.innerHTML = '<p style="text-align: center; color: #666;">Коллекция пуста</p>';
+                    return;
+                }
+                
+                collection.innerHTML = this.collection.map(coin => `
+                    <div style="display: inline-block; margin: 10px; text-align: center;">
+                        <div style="font-size: 2em;">${coin.icon}</div>
+                        <div style="font-size: 0.9em;">${coin.name}</div>
+                    </div>
+                `).join('');
+            }
+
+            buyCoin(coinId) {
+                const coin = this.coins.find(c => c.id === coinId);
+                if (!coin) return;
+                
+                if (this.balance >= coin.price && !this.collection.some(c => c.id === coinId)) {
+                    this.balance -= coin.price;
+                    this.collection.push(coin);
+                    this.saveData();
+                    this.renderShop();
+                    this.renderCollection();
+                    this.showNotification(`🎉 Куплено: ${coin.name}!`);
+                }
+            }
+
+            showNotification(message) {
+                const notif = document.getElementById('notification');
+                notif.textContent = message;
+                notif.style.display = 'block';
+                setTimeout(() => notif.style.display = 'none', 3000);
+            }
+        }
+
+        const app = new SCoinsApp();
+    </script>
+</body>
+</html>
